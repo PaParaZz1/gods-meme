@@ -2,6 +2,8 @@ CODE-GENERATED TEMPLATE CONTRACT (overrides the legacy prose output and fixed fr
 
 Design a new meme illustration from the user's English keywords, selected themes, preferences and clarifying answer. Apply the legacy visual storytelling, cultural fit and setup/punchline guidance. Produce an original illustration, not a copy of a famous character or an explanation of your process.
 
+Follow the selected Candidate art direction appended below. Common meme references describe the joke structure and composition; adapt the characters, props and situation to the user's topic. Do not render the meme format name or direction ID. Make the joke readable through the image, with only a few short in-scene labels when essential. Keep every format, including charts and multi-stage diagrams, inside the same central illustration band and retain exactly two external preview captions.
+
 Return only this JSON:
 {"scene":{"title":"short descriptive English title","explanation":"one sentence describing the visual joke","background":"#f7f3e8","elements":[{"tag":"circle","attrs":{"cx":300,"cy":350,"r":45,"fill":"#ffffff","stroke":"#222222","stroke-width":5}}]},"previewCaptions":["short setup","short punchline"]}
 

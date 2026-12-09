@@ -9,6 +9,7 @@ import { render } from './render'
 import { saveImage } from './media'
 import * as store from './store'
 import { settleBeforeDeadline } from './deadline'
+import { pickCodeTemplateDirections } from './code-template-directions'
 import type { Box, Profile, Template } from './types'
 
 export const codeCandidateTimeoutMs = 10000
@@ -39,15 +40,12 @@ export async function registerCodeTemplate(owner: string, input: z.infer<typeof 
 }
 
 export async function codeCandidates(owner: string, profile: Profile, consumeBudget: () => Promise<void>, parent?: AbortSignal) {
-  return settleBeforeDeadline<Template>([
-    'An expressive original two-panel stick-figure comic. Show an expectation versus reality visual contrast, using recognizable faces, poses and props.',
-    'An original funny visual diagram, mock application window or exaggerated progress indicator. Use a strong visual metaphor with simple shapes and a different composition from a two-panel comic.',
-  ].map((style, variant) => async signal => {
+  return settleBeforeDeadline<Template>(pickCodeTemplateDirections().map((direction, variant) => async signal => {
     await consumeBudget()
     signal.throwIfAborted()
     const result = await jsonCompletion(
-      `${await promptFor('codeTemplate')}\nCandidate art direction: ${style}`,
-      { task: 'code-template', variant, user: { keywords: profile.keywords, tags: profile.tags, question: profile.question, answer: profile.answer } },
+      `${await promptFor('codeTemplate')}\nCandidate art direction (${direction.id}): ${direction.prompt}`,
+      { task: 'code-template', variant, artDirection: direction.id, user: { keywords: profile.keywords, tags: profile.tags, question: profile.question, answer: profile.answer } },
       schema, [], { signal, maxTokens: 5000, maxRetries: 0, validationAttempts: 1 },
     )
     return registerCodeTemplate(owner, result, signal)

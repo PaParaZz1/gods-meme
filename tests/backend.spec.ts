@@ -2,6 +2,7 @@ import { test, expect, type APIRequestContext } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { readFile } from 'node:fs/promises'
+import { codeTemplateDirections } from '../lib/server/code-template-directions'
 
 async function post(context: APIRequestContext, endpoint: string, data: unknown) {
   const response = await context.post(`/api/${endpoint}`, { data })
@@ -147,8 +148,18 @@ test('two code candidates share the existing variants, caption pipeline, modific
   expect(images).toHaveLength(5)
   expect(images.slice(0,3).every((url: string) => !url.includes('/code_'))).toBe(true)
   expect(images.slice(3).every((url: string) => url.includes('/code_'))).toBe(true)
-  const codeCalls = async () => (await (await request.get('http://127.0.0.1:3099/stats')).json()).filter((c: { input: { task?: string; user?: { keywords: string[] } } }) => c.input.task === 'code-template' && c.input.user?.keywords.includes(keyword))
-  expect(await codeCalls()).toHaveLength(2)
+  const codeCalls = async () => (await (await request.get('http://127.0.0.1:3099/stats')).json()).filter((c: { input: { task?: string; user?: { keywords: string[] } } }) => c.input.task === 'code-template' && c.input.user?.keywords.includes(keyword)) as { instruction: string; input: { variant: number; artDirection: string } }[]
+  const drawingCalls = await codeCalls()
+  expect(drawingCalls).toHaveLength(2)
+  expect(new Set(drawingCalls.map(call => call.input.artDirection)).size).toBe(2)
+  expect(drawingCalls.map(call => call.input.variant).sort()).toEqual([0, 1])
+  for (const call of drawingCalls) {
+    const direction = codeTemplateDirections.find(item => item.id === call.input.artDirection)
+    expect(direction).toBeDefined()
+    expect(call.instruction).toContain(`Candidate art direction (${direction!.id}): ${direction!.prompt}`)
+    expect(call.instruction).toContain(await readFile('prompts/legacy/generate_meme.txt', 'utf8'))
+    expect(call.instruction).toContain(await readFile('prompts/code-template-requirements.txt', 'utf8'))
+  }
   expect((await post(request, 'get_base_images', { user_id: uid })).images).toEqual(images)
   expect(await codeCalls()).toHaveLength(2)
   const variants: Buffer[] = []
