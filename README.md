@@ -51,6 +51,18 @@ Without Blob/Redis credentials, local development stores images and session/job 
 
 ## Vercel deployment
 
+完整中文操作步骤见 **[Vercel 部署操作指南](docs/vercel-deployment.md)**，包括云服务配置、图片发布/恢复、Preview 和 Production 部署、手机验收及故障排查。
+
+```bash
+pnpm deploy:check --before-publish
+pnpm data:publish --dry-run
+pnpm data:publish
+pnpm data:verify
+pnpm deploy:check --online
+# After deploying to Vercel (real, billable model calls):
+pnpm deploy:smoke --url https://YOUR-DEPLOYMENT.vercel.app
+```
+
 1. Create a Vercel project for this repository, using the Next.js preset, Node.js 22, and Fluid compute.
 2. Connect a **public Vercel Blob store** and **Upstash Redis**, and configure these server-only environment variables:
 
@@ -92,6 +104,7 @@ All stored images use public Blob URLs. Use this demo with content suitable for 
 
 ```bash
 pnpm typecheck
+pnpm test:deploy
 pnpm test:render
 pnpm test
 pnpm build

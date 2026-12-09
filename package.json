@@ -8,7 +8,11 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "data:import": "node scripts/import-data.mjs",
-    "data:publish": "node --env-file=.env.local scripts/publish-data.mjs",
+    "data:publish": "node --env-file-if-exists=.env.local scripts/publish-data.mjs",
+    "data:verify": "node scripts/verify-data.mjs",
+    "deploy:check": "node --env-file-if-exists=.env.local scripts/check-deploy.mjs",
+    "deploy:smoke": "node --env-file-if-exists=.env.local scripts/smoke-deploy.mjs",
+    "test:deploy": "node --test tests/deployment.test.mjs",
     "test": "playwright test",
     "test:render": "node --conditions=react-server --import tsx --test tests/render.test.ts"
   },

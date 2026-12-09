@@ -1,35 +1,75 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile, stat, mkdir } from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
 import path from 'node:path'
-import { put, list } from '@vercel/blob'
+import { parseArgs } from 'node:util'
+import { list, put } from '@vercel/blob'
+import { requireNode22, isMain, concurrencyOption, readCatalog, assetTasks, publicUrl, localAsset, runPool, atomicJson, defaultCatalog, templatePrefix, fail } from './lib/deployment.mjs'
 
-const root = process.env.MEME_DATA_DIR
-if (!root || !process.env.BLOB_READ_WRITE_TOKEN) throw new Error('Set MEME_DATA_DIR and BLOB_READ_WRITE_TOKEN (use node --env-file=.env.local scripts/publish-data.mjs).')
-const catalog = JSON.parse(await readFile('data/templates.json', 'utf8'))
-// Resume from already uploaded objects, including uploads from an interrupted run.
-const existing = new Map()
-let cursor
-do {
-  const page = await list({ prefix: 'templates/v1/', cursor, limit: 1000 })
-  for (const blob of page.blobs) existing.set(blob.pathname, blob.url)
-  cursor = page.hasMore ? page.cursor : undefined
-} while (cursor)
-const tasks = catalog.templates.flatMap(item => Object.entries(item.assets).map(([variant, source]) => ({ item, variant, source })))
-let index = 0, completed = 0
-await Promise.all(Array.from({ length: 6 }, async () => {
-  while (index < tasks.length) {
-    const { item, variant, source } = tasks[index++]
-    if (source.startsWith('https://')) { completed++; continue }
-    const pathname = `templates/v1/${item.id}/${variant}.jpg`
-    let url = existing.get(pathname)
-    if (!url) {
-      const result = await put(pathname, createReadStream(path.join(root, source)), { access: 'public', contentType: 'image/jpeg', addRandomSuffix: false, allowOverwrite: false })
-      url = result.url
-    }
-    item.assets[variant] = url
-    if (++completed % 100 === 0) console.log(`${completed}/${tasks.length} assets ready`)
+export async function publishCatalog({ catalogPath = defaultCatalog, root = process.env.MEME_DATA_DIR, token = process.env.BLOB_READ_WRITE_TOKEN, dryRun = false, concurrency = 6, reportDirectory = '.data/deploy', client = { list, put }, log = console.log } = {}) {
+  if (!dryRun && !token) throw new Error('Set BLOB_READ_WRITE_TOKEN in .env.local before publishing. Use --dry-run to inspect local files without credentials.')
+  const { catalog, raw } = await readCatalog(catalogPath)
+  const tasks = assetTasks(catalog)
+  let localBytes = 0, localCount = 0, uploaded = 0, reused = 0, completed = 0
+  log(`Checking ${catalog.templates.length} templates / ${tasks.length} assets before any upload...`)
+  await runPool(tasks, concurrency, async task => {
+    if (publicUrl(task.source)) return
+    task.file = localAsset(root, task.source)
+    const info = await stat(task.file).catch(() => { throw new Error(`Missing local asset: template ${task.item.id}, ${task.variant}. Check MEME_DATA_DIR.`) })
+    if (!info.isFile() || !info.size) throw new Error(`Empty or invalid local asset: template ${task.item.id}, ${task.variant}.`)
+    localCount++; localBytes += info.size
+  })
+  const summary = { templates: catalog.templates.length, assets: tasks.length, localAssets: localCount, remoteAssets: tasks.length - localCount, localBytes }
+  if (dryRun) {
+    log(JSON.stringify({ ...summary, dryRun: true, uploads: 0, catalogChanged: false }))
+    return summary
   }
-}))
-// Keep the deployment independent of the local mount; URLs are committed with the catalog.
-await writeFile('data/templates.json', JSON.stringify(catalog))
-console.log(`Published ${catalog.templates.length} templates. Commit data/templates.json before deploying.`)
+  const started = Date.now(), existing = new Map()
+  let cursor
+  do {
+    const page = await client.list({ token, prefix: templatePrefix, cursor, limit: 1000, abortSignal: AbortSignal.timeout(60000) }).catch(() => { throw new Error('Cannot list the Blob store. Check BLOB_READ_WRITE_TOKEN and network access; the catalog is unchanged.') })
+    for (const blob of page.blobs) existing.set(blob.pathname, blob.url)
+    cursor = page.hasMore ? page.cursor : undefined
+  } while (cursor)
+  // A published catalog must belong to this store, not silently retain another store's URLs.
+  for (const task of tasks) {
+    if (publicUrl(task.source) && existing.get(task.pathname) !== task.source) throw new Error(`Published template ${task.item.id}/${task.variant} is missing from this Blob store. Check the token/store; do not reuse a catalog from another store.`)
+  }
+  await runPool(tasks, concurrency, async task => {
+    let url = existing.get(task.pathname)
+    if (url) reused++
+    else {
+      const stream = createReadStream(task.file)
+      try {
+        const result = await client.put(task.pathname, stream, { token, access: 'public', contentType: 'image/jpeg', addRandomSuffix: false, allowOverwrite: false, abortSignal: AbortSignal.timeout(120000) })
+        url = result.url; uploaded++
+      } catch {
+        throw new Error(`Upload failed for template ${task.item.id}/${task.variant}. The catalog is unchanged. Fix connectivity/credentials and rerun to resume.`)
+      } finally { stream.destroy() }
+    }
+    if (!publicUrl(url)) throw new Error(`Blob returned an invalid URL for template ${task.item.id}/${task.variant}.`)
+    task.item.assets[task.variant] = url
+    if (++completed % 100 === 0 || completed === tasks.length) log(`${completed}/${tasks.length} assets ready (${uploaded} uploaded, ${reused} reused)`)
+  })
+  if (await readFile(catalogPath, 'utf8') !== raw) throw new Error('The catalog changed during publication. No index was replaced; stop other import/publish processes and retry.')
+  const changed = JSON.stringify(catalog) !== raw
+  let backup
+  if (changed) {
+    await mkdir(reportDirectory, { recursive: true })
+    backup = path.join(reportDirectory, `templates-before-publish-${Date.now()}.json`)
+    await writeFile(backup, raw, { flag: 'wx' })
+    await atomicJson(catalogPath, catalog)
+  }
+  const report = { ...summary, uploaded, reused, elapsedSeconds: Math.round((Date.now() - started) / 1000), catalogChanged: changed, backup }
+  await atomicJson(path.join(reportDirectory, 'publish-report.json'), report)
+  log(JSON.stringify(report))
+  log('Publication complete. Run pnpm data:verify, then commit data/templates.json before deploying.')
+  return report
+}
+
+async function main() {
+  const { values } = parseArgs({ options: { 'dry-run': { type: 'boolean' }, concurrency: { type: 'string' }, catalog: { type: 'string' }, help: { type: 'boolean' } } })
+  if (values.help) { console.log('Usage: pnpm data:publish [--dry-run] [--concurrency 1..16] [--catalog data/templates.json]\nDry-run reads local files only, without credentials, network calls, or writes.'); return }
+  requireNode22()
+  await publishCatalog({ dryRun: values['dry-run'], concurrency: concurrencyOption(values.concurrency), catalogPath: values.catalog })
+}
+if (isMain(import.meta.url)) main().catch(fail)
