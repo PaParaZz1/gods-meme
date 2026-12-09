@@ -35,7 +35,8 @@ test('complete flow, variant routing, deduplication, all modifications, and sess
   for (const variant of ['origin','drawn','inpainting']) {
     const response = await request.get(image.replace('/origin',`/${variant}`))
     expect(response.ok()).toBeTruthy()
-    expect(await response.body()).toEqual(await readFile(`${root}/${item.assets[variant]}`))
+    const source = item.assets[variant].startsWith('https://') ? `Eimages_${variant}/${item.filename}` : item.assets[variant]
+    expect(await response.body()).toEqual(await readFile(`${root}/${source}`))
   }
   const params = { user_id: uid, template_image: image, request_id: randomUUID() }
   const jobs = await Promise.all([post(request,'get_result',params),post(request,'get_result',params)])

@@ -2,7 +2,9 @@
 
 这份指南对应当前 Next.js + DeepSeek 后端。目标是把网页、API 和图片合成部署到一个 Vercel 项目；模板图片、上传图和生成结果放在 **public Vercel Blob**，会话和生成任务状态放在 **Upstash Redis**。
 
-仓库当前包含 3,916 个有效模板的索引，共对应 11,748 张图片。本次本地预演统计为 698,908,529 字节，约 **699 MB / 667 MiB**；素材变化后以预演的新统计为准。图片仍在本地挂载目录，需要先发布；图片本体不会提交到 Git。所有命令从项目根目录运行。
+当前 demo 的 `data/templates.json` 已限定为 **100 个模板**，每个模板的 `origin`、`drawn`、`inpainting` 均已发布到 public Blob，共 **300 张图片、15,564,243 字节（约 15.56 MB）**，并已全部下载校验内容哈希与尺寸。`data/demo-subset.json` 记录这 100 个模板的 ID：保留此前测试的 20 个模板，再从其余图库中均匀补选 80 个。已有云端索引可以直接部署，无需重新导入或上传。
+
+原始完整图库为 3,916 个有效模板 / 11,748 张图片，原索引已备份至本机 `.data/deploy/demo-100/full-catalog-before-demo-100.json`（不进入 Git）。运行 `pnpm data:import` 会恢复完整图库并覆盖当前子集，不应在普通部署时执行。推荐、模板读取与历史任务读取均以当前索引为准；自定义上传仍是独立功能。所有命令从项目根目录运行。
 
 ## 1. 准备运行环境和云服务
 
@@ -60,6 +62,8 @@ pnpm deploy:check --before-publish --online
 
 ## 3. 预演并发布模板图片
 
+当前 100 个模板已发布完成，可以直接跳到第 4 节验证。以下流程用于后续新增或重新发布素材；发布脚本只处理当前索引中的模板，不会自行扩大到完整图库。
+
 在能访问原始数据的机器上操作，数据目录应包含：
 
 ```text
@@ -113,7 +117,7 @@ pnpm data:verify --sample 30
 pnpm data:verify --all --concurrency 6
 ```
 
-`--all` 会下载全部 11,748 张图片，产生相应流量，请根据需要执行。检查结果在 `.data/deploy/verify-report.json`；任何图片失败都返回非零退出码。抽样通过不代表所有图片均已下载验证。
+`--all` 会下载当前索引的全部图片（当前为 100 个模板 / 300 张图片），产生相应流量。检查结果在 `.data/deploy/verify-report.json`；任何图片失败都返回非零退出码。抽样通过不代表所有图片均已下载验证。本次首次发布的 300 张全量哈希校验记录在 `.data/deploy/demo-100/verification-report.json`。
 
 随后执行最终准备检查。此时不再使用 `--before-publish`，所有图片必须已是 HTTPS URL：
 
@@ -133,7 +137,7 @@ git commit -m "chore: publish meme template assets to Vercel Blob"
 git push
 ```
 
-重新执行 `pnpm data:import` 会把索引恢复成本地路径。重新导入后必须再次发布、验证、提交，才能用于 Vercel。
+重新执行 `pnpm data:import` 会把索引恢复为完整图库的本地路径，同时解除当前 100 模板子集限制。若必须重新导入，应先依据 `data/demo-subset.json` 过滤回这 100 个 ID，再发布、验证、提交，才能维持当前 demo 的范围。
 
 ## 5. 部署 Preview
 

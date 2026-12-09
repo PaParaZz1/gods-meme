@@ -21,7 +21,8 @@ test('text rendering changes only the specified regions on the clean inpainting 
   const data = JSON.parse(await readFile('data/templates.json','utf8'))
   const item = data.templates.find((item: { id: string }) => item.id === '0')
   const root = process.env.MEME_DATA_DIR || '/mnt/ws-jfs/mnt/posttrain/i-niuyazhe/model/Eimages'
-  const base = await readFile(`${root}/${item.assets.inpainting}`)
+  const source = item.assets.inpainting.startsWith('https://') ? `Eimages_inpainting/${item.filename}` : item.assets.inpainting
+  const base = await readFile(`${root}/${source}`)
   const result = await render(base, item.boxes, item.boxes.map(() => 'When Monday arrives & coffee disappears'))
   const before = await sharp(base).removeAlpha().raw().toBuffer({ resolveWithObject: true })
   const after = await sharp(result).removeAlpha().raw().toBuffer()

@@ -13,6 +13,7 @@
     "deploy:check": "node --env-file-if-exists=.env.local scripts/check-deploy.mjs",
     "deploy:smoke": "node --env-file-if-exists=.env.local scripts/smoke-deploy.mjs",
     "test:deploy": "node --test tests/deployment.test.mjs",
+    "test:catalog": "node --conditions=react-server --import tsx --test tests/catalog.test.ts",
     "test": "playwright test",
     "test:render": "node --conditions=react-server --import tsx --test tests/render.test.ts"
   },

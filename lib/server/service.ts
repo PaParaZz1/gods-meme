@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import sharp from 'sharp'
 import * as store from './store'
-import { asset, assetUrl, candidates, template } from './catalog'
+import { asset, assetUrl, candidates, catalog, template } from './catalog'
 import { jsonCompletion } from './ai'
 import { promptFor } from './prompts'
 import { imageForModel, render } from './render'
@@ -43,6 +43,8 @@ export async function templateFromSelection(selection: string, owner: string) {
   return ownedTemplate(match[1], owner)
 }
 export async function imageAsset(item: Template, variant: Variant) {
+  // Jobs can outlive a catalog update. Resolve built-in templates against the active subset.
+  if (!item.id.startsWith('upload_')) item = await template(item.id)
   const source = item.assets[variant]
   if (source.startsWith('/api/files/')) {
     const { readFile } = await import('node:fs/promises')
@@ -56,7 +58,8 @@ export async function imageAsset(item: Template, variant: Variant) {
 export async function recommendTemplates(id: string, profile: Profile) {
   return store.exclusive(`recommendations:${id}`, async () => {
     const current = await store.get<Profile>(`profile:${id}`) ?? profile
-    if (current.templateIds?.length === 5) {
+    const allowedIds = new Set((await catalog()).templates.map(item => item.id))
+    if (current.templateIds?.length === 5 && current.templateIds.every(id => allowedIds.has(id))) {
       return Promise.all(current.templateIds.map(async id => assetUrl(await template(id), 'origin')))
     }
     const shortlist = await candidates(current)

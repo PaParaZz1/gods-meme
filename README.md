@@ -2,6 +2,8 @@
 
 An English meme demo deployed as one Next.js application on Vercel. The server uses the OpenAI SDK with **DeepSeek's official API**, `https://api.deepseek.com`, and **`deepseek-flash`**. No GPU or separate Python service is required.
 
+The demo's active catalog contains **100 templates / 300 public Blob images**, with `origin`, `drawn`, and `inpainting` for every template. [The subset manifest](data/demo-subset.json) records the allowed IDs: the previous 20 upload-test templates plus 80 evenly sampled from the remaining full catalog. Recommendations and built-in template reads use only `data/templates.json`; old cached recommendations are checked against it, and stored jobs cannot read removed templates. Custom user uploads remain available as a separate feature.
+
 ## Image pipeline
 
 Each catalog entry links the three variants by template ID and filename:
@@ -32,7 +34,7 @@ cp .env.example .env.local
 
 Set `DEEPSEEK_API_KEY` in `.env.local`. `MEME_DATA_DIR` points to the directory containing `Eimages_origin`, `Eimages_drawn`, and `Eimages_inpainting`.
 
-The repository's catalog is prepared from the provided dataset. To rebuild it:
+The repository's active catalog is already published and does not need a local image mount at runtime. The original dataset has 3,916 valid templates. The following import command rebuilds the **full catalog**, replacing the active 100-template subset; do not run it for ordinary demo deployment:
 
 ```bash
 pnpm data:import \
@@ -105,6 +107,7 @@ All stored images use public Blob URLs. Use this demo with content suitable for 
 ```bash
 pnpm typecheck
 pnpm test:deploy
+pnpm test:catalog
 pnpm test:render
 pnpm test
 pnpm build
