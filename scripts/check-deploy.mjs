@@ -2,16 +2,19 @@ import { access } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { Redis } from '@upstash/redis'
 import { list } from '@vercel/blob'
+import { redisConfig } from '../lib/redis-config.mjs'
 import { requireNode22, readCatalog, assetTasks, publicUrl, isMain, fail } from './lib/deployment.mjs'
 
 export async function checkDeployment({ beforePublish = false, online = false, catalogPath, env = process.env, log = console.log, connections } = {}) {
   let failures = 0
   function result(passed, label) { if (!passed) failures++; log(`[${passed ? 'OK' : 'FAIL'}] ${label}`) }
-  const required = ['DEEPSEEK_API_KEY', 'BLOB_READ_WRITE_TOKEN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']
+  const required = ['DEEPSEEK_API_KEY', 'BLOB_READ_WRITE_TOKEN']
   for (const name of required) result(Boolean(env[name]?.trim()), `${name} ${env[name]?.trim() ? 'is set' : 'is missing'}`)
+  const redis = redisConfig(env)
+  result(Boolean(redis), 'Redis REST credentials: set UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN, or KV_REST_API_URL + KV_REST_API_TOKEN')
   const base = env.OPENAI_BASE_URL || 'https://api.deepseek.com'
   result(publicUrl(base), 'Model endpoint is an HTTPS URL without embedded credentials')
-  result(!env.UPSTASH_REDIS_REST_URL || publicUrl(env.UPSTASH_REDIS_REST_URL), 'Redis REST URL uses HTTPS')
+  result(!redis || publicUrl(redis.url), 'Redis REST URL uses HTTPS')
   const limit = Number(env.DAILY_MODEL_CALL_LIMIT || 100)
   result(Number.isInteger(limit) && limit > 0, 'Daily model-operation limit is a positive integer (per session)')
   try {
@@ -32,7 +35,7 @@ export async function checkDeployment({ beforePublish = false, online = false, c
     const probes = connections ?? {
       Blob: async () => { await list({ token: env.BLOB_READ_WRITE_TOKEN, limit: 1, abortSignal: AbortSignal.timeout(20000) }) },
       Redis: async () => {
-        const client = new Redis({ url: env.UPSTASH_REDIS_REST_URL, token: env.UPSTASH_REDIS_REST_TOKEN, signal: () => AbortSignal.timeout(20000) })
+        const client = new Redis({ ...redis, signal: () => AbortSignal.timeout(20000) })
         if (await client.ping() !== 'PONG') throw new Error('Unexpected Redis response')
       },
       DeepSeek: async () => {

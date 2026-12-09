@@ -4,14 +4,14 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile, rename, unlink, open, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { AppError } from './types'
+import { redisConfig } from '../redis-config.mjs'
 
 const ttl = 60 * 60 * 24
 let redis: Redis | undefined
 function remote() {
-  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
-    return redis ??= Redis.fromEnv()
-  }
-  if (process.env.VERCEL) throw new AppError('Redis storage is not configured.', 503)
+  const config = redisConfig()
+  if (config) return redis ??= new Redis(config)
+  if (process.env.VERCEL) throw new AppError('Redis storage is not configured. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, or KV_REST_API_URL and KV_REST_API_TOKEN, for this Vercel environment and redeploy.', 503)
 }
 function filename(key: string) {
   return path.join(process.cwd(), '.data', 'state', createHash('sha256').update(key).digest('hex'))

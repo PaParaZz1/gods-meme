@@ -9,6 +9,7 @@ import { checkDeployment } from '../scripts/check-deploy.mjs'
 import { sampleTemplates, verifyAssets } from '../scripts/verify-data.mjs'
 import { smokeDeployment } from '../scripts/smoke-deploy.mjs'
 import { variants, readCatalog } from '../scripts/lib/deployment.mjs'
+import { redisConfig } from '../lib/redis-config.mjs'
 
 const quiet = () => {}
 async function fixture(t, count = 2) {
@@ -140,6 +141,29 @@ test('deployment checks distinguish unpublished assets and omit secret values', 
   assert.ok(await checkDeployment({ ...options, env: { MEME_DATA_DIR: files.root }, online: true, beforePublish: true }) > 0)
   assert.equal(calls, 3)
   for (const name of ['DEEPSEEK_API_KEY', 'BLOB_READ_WRITE_TOKEN', 'UPSTASH_REDIS_REST_TOKEN']) assert.equal(messages.join('\n').includes(env[name]), false)
+})
+
+test('Redis configuration selects complete credential pairs without mixing stores', () => {
+  const kv = { KV_REST_API_URL: ' https://kv.upstash.io\n', KV_REST_API_TOKEN: ' kv-secret ' }
+  assert.deepEqual(redisConfig(kv), { url: 'https://kv.upstash.io', token: 'kv-secret' })
+  assert.deepEqual(redisConfig({ ...kv, UPSTASH_REDIS_REST_URL: 'https://other.upstash.io' }), { url: 'https://kv.upstash.io', token: 'kv-secret' })
+  assert.deepEqual(redisConfig({ ...kv, UPSTASH_REDIS_REST_URL: 'https://other.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'other-secret' }), { url: 'https://other.upstash.io', token: 'other-secret' })
+  assert.equal(redisConfig({ UPSTASH_REDIS_REST_URL: 'https://other.upstash.io', KV_REST_API_TOKEN: 'kv-secret' }), undefined)
+  assert.equal(redisConfig({ KV_REST_API_URL: 'https://kv.upstash.io', KV_REST_API_TOKEN: ' \n ' }), undefined)
+  assert.equal(redisConfig({ KV_REST_API_URL: 'https://kv.upstash.io', KV_REST_API_READ_ONLY_TOKEN: 'readonly-secret', REDIS_URL: 'redis://example' }), undefined)
+})
+
+test('deployment checks accept Vercel KV credentials and block missing or non-HTTPS pairs', async t => {
+  const files = await fixture(t), messages = []
+  const env = { DEEPSEEK_API_KEY: 'test-model-key', BLOB_READ_WRITE_TOKEN: 'test-blob-token', KV_REST_API_URL: 'https://kv.upstash.io', KV_REST_API_TOKEN: 'test-kv-secret', MEME_DATA_DIR: files.root }
+  let calls = 0
+  const options = { catalogPath: files.catalogPath, env, beforePublish: true, online: true, log: message => messages.push(message), connections: { Redis: async () => { calls++ } } }
+  assert.equal(await checkDeployment(options), 0)
+  assert.equal(calls, 1)
+  assert.ok(await checkDeployment({ ...options, env: { ...env, KV_REST_API_URL: 'redis://kv.example' } }) > 0)
+  assert.ok(await checkDeployment({ ...options, env: { ...env, KV_REST_API_TOKEN: '' } }) > 0)
+  assert.equal(calls, 1, 'Invalid credentials must prevent online probes')
+  assert.equal(messages.join('\n').includes(env.KV_REST_API_TOKEN), false)
 })
 
 test('smoke workflow checks mobile labels, variants, generation and modifications without leaking credentials to image hosts', async t => {

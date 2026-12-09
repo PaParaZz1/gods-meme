@@ -32,13 +32,17 @@ pnpm install --frozen-lockfile
 | `OPENAI_BASE_URL` | 建议显式配置 | 建议显式配置 | `https://api.deepseek.com` |
 | `OPENAI_MODEL` | 建议显式配置 | 建议显式配置 | `deepseek-flash` |
 | `BLOB_READ_WRITE_TOKEN` | 正式发布/在线检查需要 | 必需 | public Blob 的读写 token |
-| `UPSTASH_REDIS_REST_URL` | 在线检查时需要 | 必需 | `https://...upstash.io` |
-| `UPSTASH_REDIS_REST_TOKEN` | 在线检查时需要 | 必需 | Redis REST token |
+| `UPSTASH_REDIS_REST_URL` | 在线检查时需要 | 二选一组 | `https://...upstash.io`，与 `UPSTASH_REDIS_REST_TOKEN` 配套 |
+| `UPSTASH_REDIS_REST_TOKEN` | 在线检查时需要 | 二选一组 | Redis REST 读写 token |
+| `KV_REST_API_URL` | 可替代上面的 URL | 二选一组 | Vercel 集成生成的 REST URL，与 `KV_REST_API_TOKEN` 配套 |
+| `KV_REST_API_TOKEN` | 可替代上面的 token | 二选一组 | Vercel 集成生成的 REST 读写 token |
 | `DAILY_MODEL_CALL_LIMIT` | 可选 | 建议配置 | 默认 `100`，是**每个匿名会话**每天的逻辑模型操作数，重试可能产生额外提供商请求 |
 | `MEME_DATA_DIR` | 索引仍有本地图片时需要 | 无需配置 | `/mnt/ws-jfs/mnt/posttrain/i-niuyazhe/model/Eimages` |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | 受 Deployment Protection 保护时供冒烟脚本使用 | 应用无需此变量 | 可选；从 Vercel 的保护设置获取 |
 
 `.env.local` 不会随 Git 部署。需要在 Vercel 环境变量设置中配置相应变量，并选中 Preview 和 Production。环境变量修改后重新部署才会用于新函数实例。凭证使用服务端变量名，不加 `NEXT_PUBLIC_`。
+
+Redis 只需配置上面两组中的完整一组；两组都完整时优先使用 `UPSTASH_REDIS_REST_*`。代码不会跨组拼接 URL 和 token，也不使用 `REDIS_URL` / `KV_URL` 的 TCP 连接串或 `KV_REST_API_READ_ONLY_TOKEN`（注册、任务和限流都需要写入）。如果集成使用了自定义变量前缀，请将其值配置到上面任一标准组。
 
 检查配置；这一步默认离线，不上传、不生成图片、不打印凭证：
 
@@ -216,6 +220,7 @@ pnpm deploy:smoke --url https://YOUR-PRODUCTION-DOMAIN
 | 提示索引与 Blob 存储不匹配 | 检查 token 是否来自目标存储；旧存储索引不能当作新存储发布成功的依据 |
 | 页面能开，但显示素材未发布 | 检查部署的 commit 是否包含发布后的 `data/templates.json` |
 | Redis/Blob 未配置 | 核对 Vercel 的变量名称、Preview/Production 范围、存储关联，然后重新部署 |
+| `Registration error: Redis storage is not configured` | 当前函数未读到完整 Redis REST 凭证。配置完整的 `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` 或 `KV_REST_API_URL` + `KV_REST_API_TOKEN`；确认变量包含当前 Production/Preview 环境并重新部署。旧版只识别 `UPSTASH_REDIS_REST_*`，可补上该组或部署新版代码 |
 | 冒烟测试 401/403 或返回 HTML | 检查 Deployment Protection、bypass secret、部署域名；脚本不会自动跟随重定向 |
 | 模型调用 502 | 检查 Vercel 函数日志、DeepSeek 账号余额/限额和模型可用性；运行在线准备检查 |
 | 生成超时 | 确认 Fluid compute/计划的函数时限和模型连通性；当前任务机制依赖函数存活，不是持久队列 |
