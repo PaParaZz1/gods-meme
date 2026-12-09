@@ -140,7 +140,10 @@ export default function FinalResult() {
       // create a link element
       const link = document.createElement('a')
       // set the download image path - use state instead of direct localStorage access
-      link.href = generatedImage
+      const response = await fetch(generatedImage)
+      if (!response.ok) throw new Error('Download failed')
+      const downloadUrl = URL.createObjectURL(await response.blob())
+      link.href = downloadUrl
       // set the download file name
       link.download = 'gods_meme.png'
       // add the link to the document
@@ -149,6 +152,7 @@ export default function FinalResult() {
       link.click()
       // remove the link from the document
       document.body.removeChild(link)
+      setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
       
       // Show success popup
       setShowSuccessPopup(true)
@@ -190,47 +194,40 @@ export default function FinalResult() {
   }
 
   // Share to different platforms
-  const handleShareTo = (platform: string) => {
-    // First, download the image
+  const handleShareTo = async (platform: string) => {
+    const shareText = encodeURIComponent('Check out my meme! Created with God\'s MEME')
+    const shareUrls: Record<string, string> = {
+      twitter: `https://twitter.com/intent/tweet?text=${shareText}`,
+      facebook: 'https://www.facebook.com/',
+      whatsapp: 'https://web.whatsapp.com/',
+    }
+    if (platform !== 'instagram' && !shareUrls[platform]) return
+
+    // Open synchronously in the click gesture so the browser allows the popup.
+    if (shareUrls[platform]) {
+      window.open(shareUrls[platform], '_blank', 'noopener,noreferrer,width=600,height=800')
+    }
     try {
+      const response = await fetch(generatedImage)
+      if (!response.ok) throw new Error('Download failed')
+      const downloadUrl = URL.createObjectURL(await response.blob())
       const link = document.createElement('a')
-      link.href = generatedImage
+      link.href = downloadUrl
       link.download = 'gods_meme.png'
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
+      setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
     } catch (error) {
       console.error('Error downloading image:', error)
+      alert('The image could not be downloaded. Please try again.')
+      return
     }
-    
-    // Then open the social media platform
-    const shareText = encodeURIComponent('Check out my meme! Created with God\'s MEME')
-    let shareUrl = ''
-    
-    switch (platform) {
-      case 'twitter':
-        // Open Twitter compose page
-        shareUrl = `https://twitter.com/intent/tweet?text=${shareText}`
-        break
-      case 'facebook':
-        // Open Facebook - user can create post manually
-        shareUrl = 'https://www.facebook.com/'
-        break
-      case 'instagram':
-        // Instagram doesn't have web posting, just open Instagram
-        alert('Image downloaded! Please open Instagram app and upload the image from your downloads.')
-        closeShareModal()
-        return
-      case 'whatsapp':
-        // Open WhatsApp web
-        shareUrl = 'https://web.whatsapp.com/'
-        break
-      default:
-        return
+    if (platform === 'instagram') {
+      alert('Image downloaded! Please open Instagram app and upload the image from your downloads.')
+      closeShareModal()
+      return
     }
-    
-    // Open social media platform
-    window.open(shareUrl, '_blank', 'width=600,height=800')
     closeShareModal()
     
     // Show a helpful message

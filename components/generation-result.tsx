@@ -1,5 +1,7 @@
 "use client"
 
+import { createRequestId } from "@/lib/request-id"
+
 import { useState, useEffect } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -82,6 +84,8 @@ export default function GenerationResult() {
       localStorage.setItem('regeneration_params', JSON.stringify({
         user_id: uid,
         detail_modify: detailModify,
+        request_id: createRequestId(),
+        source_job_id: localStorage.getItem('generated_job_id'),
         element: element
       }));
       

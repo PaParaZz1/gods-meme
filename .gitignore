@@ -5,6 +5,7 @@
 
 # next.js
 /.next/
+/.next
 /out/
 
 # production
@@ -26,3 +27,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# Local sessions, images and test output
+.data/
+playwright-report/
+test-results/
+!.env.example

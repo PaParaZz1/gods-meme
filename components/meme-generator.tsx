@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useRef, useEffect } from "react"
+import { registerSession } from "@/lib/client-session"
 import { ChevronsDown, ChevronsUp } from "lucide-react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
@@ -745,7 +746,8 @@ export default function MemeGenerator() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          user_id: localStorage.getItem('user_uid')
+          user_id: localStorage.getItem('user_uid'),
+          themes: selectedThemes,
         }),
       });
 
@@ -1148,40 +1150,10 @@ export default function MemeGenerator() {
   useEffect(() => {
     const performRegistration = async () => {
       try {
-        // Check if user already has a UID
-        const existingUID = localStorage.getItem('user_uid')
-        if (existingUID) {
-          console.log('User already registered with UID:', existingUID)
-          setIsRegistering(false)
-          return
-        }
-
-        setRegistrationStep("Generating your divine ID...")
-        
-        // Generate new UID
-        const newUID = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
-        
         setRegistrationStep("Registering with the divine realm...")
-        
-        // Call registration API
-        const response = await fetch('/api/register', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            uid: newUID
-          }),
-        })
-
-        if (!response.ok) {
-          const errorData = await response.json()
-          throw new Error(errorData.error || 'Registration failed')
-        }
-
-        const data = await response.json()
-        // Store UID in localStorage
-        localStorage.setItem('user_uid', newUID)
+        const previousUID = localStorage.getItem('user_uid')
+        const data = await registerSession()
+        localStorage.setItem('user_uid', data.uid)
         
         setRegistrationStep("Welcome to God's Meme!")
         
@@ -1189,8 +1161,10 @@ export default function MemeGenerator() {
         setTimeout(() => {
           setIsRegistering(false)
           // Show tutorial for new users
-          setShowTutorial(true)
-          setIsFirstTutorial(true)
+          if (previousUID !== data.uid) {
+            setShowTutorial(true)
+            setIsFirstTutorial(true)
+          }
         }, 300)
 
       } catch (error) {
@@ -1478,7 +1452,8 @@ export default function MemeGenerator() {
                   <button
                     key={option}
                     onClick={() => handleQAOptionClick(option)}
-                    className={`px-4 py-2 rounded-full font-lexend text-xs transition-all duration-200 ${
+                    title={option}
+                    className={`max-w-full whitespace-nowrap overflow-hidden text-ellipsis px-4 py-2 rounded-full font-lexend text-xs transition-all duration-200 ${
                       selectedQAOption === option
                         ? "bg-[#333333] text-white"
                         : "bg-[#EEEEEE] text-[#333333] hover:bg-[#DDDDDD]"

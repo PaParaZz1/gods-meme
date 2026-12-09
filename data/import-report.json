@@ -1,0 +1,382 @@
+{
+  "sourceCount": 3991,
+  "imported": 3916,
+  "clippedBoxes": 0,
+  "rejected": [
+    {
+      "id": "146",
+      "path": "Eimages_inpainting/image_ (254).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "167",
+      "path": "Eimages_inpainting/image_ (265).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "299",
+      "path": "Eimages_inpainting/image_ (764).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "436",
+      "path": "Eimages_inpainting/image_ (518).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "443",
+      "path": "Eimages_inpainting/image_ (500).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "491",
+      "path": "Eimages_inpainting/image_ (266).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "608",
+      "path": "Eimages_inpainting/image_ (216).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "613",
+      "path": "Eimages_inpainting/image_ (18).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "630",
+      "path": "Eimages_inpainting/image_ (13).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "719",
+      "path": "Eimages_inpainting/image_ (387).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "848",
+      "path": "Eimages_inpainting/image_ (416).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "985",
+      "path": "Eimages_inpainting/image_ (255).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1027",
+      "path": "Eimages_inpainting/image_ (515).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1089",
+      "path": "Eimages_inpainting/image_ (253).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1117",
+      "path": "Eimages_inpainting/image_ (3324).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1147",
+      "path": "Eimages_inpainting/image_ (785).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1188",
+      "path": "Eimages_inpainting/image_ (664).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "1273",
+      "path": "Eimages_inpainting/image_ (37).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1275",
+      "path": "Eimages_inpainting/image_ (250).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1291",
+      "path": "Eimages_inpainting/image_ (21).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1331",
+      "path": "Eimages_inpainting/image_ (627).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1360",
+      "path": "Eimages_inpainting/image_ (12).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1368",
+      "path": "Eimages_inpainting/image_ (275).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1385",
+      "path": "Eimages_inpainting/image_ (279).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1430",
+      "path": "Eimages_inpainting/image_ (424).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "1433",
+      "path": "Eimages_inpainting/image_ (251).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1482",
+      "path": "Eimages_inpainting/image_ (556).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1517",
+      "path": "Eimages_inpainting/image_ (871).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "1527",
+      "path": "Eimages_inpainting/image_ (200).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1542",
+      "path": "Eimages_inpainting/image_ (267).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1590",
+      "path": "Eimages_inpainting/image_ (419).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1654",
+      "path": "Eimages_inpainting/image_ (367).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1691",
+      "path": "Eimages_inpainting/image_ (721).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1752",
+      "path": "Eimages_inpainting/image_ (531).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1807",
+      "path": "Eimages_inpainting/image_ (245).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "1966",
+      "path": "Eimages_inpainting/image_ (373).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "2101",
+      "path": "Eimages_inpainting/image_ (215).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2139",
+      "path": "Eimages_inpainting/image_ (989).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2185",
+      "path": "Eimages_inpainting/image_ (79).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "2194",
+      "path": "Eimages_inpainting/image_ (482).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2223",
+      "path": "Eimages_inpainting/image_ (73).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "2276",
+      "path": "Eimages_inpainting/image_ (276).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2295",
+      "path": "Eimages_inpainting/image_ (41).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2437",
+      "path": "Eimages_inpainting/image_ (527).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2450",
+      "path": "Eimages_inpainting/image_ (594).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2529",
+      "path": "Eimages_inpainting/image_ (252).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "2533",
+      "path": "Eimages_inpainting/image_ (283).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2543",
+      "path": "Eimages_inpainting/image_ (792).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2558",
+      "path": "Eimages_inpainting/image_ (377).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2608",
+      "path": "Eimages_inpainting/image_ (32).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2639",
+      "path": "Eimages_inpainting/image_ (745).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2721",
+      "path": "Eimages_inpainting/image_ (576).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2760",
+      "path": "Eimages_inpainting/image_ (638).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "2850",
+      "path": "Eimages_inpainting/image_ (145).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "3027",
+      "path": "Eimages_inpainting/image_ (692).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3105",
+      "path": "Eimages_inpainting/image_ (180).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "3227",
+      "path": "Eimages_inpainting/image_ (521).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "3316",
+      "path": "Eimages_inpainting/image_ (4).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3325",
+      "path": "Eimages_inpainting/image_ (628).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3342",
+      "path": "Eimages_inpainting/image_ (338).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3441",
+      "path": "Eimages_inpainting/image_ (274).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3445",
+      "path": "Eimages_inpainting/image_ (220).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "3477",
+      "path": "Eimages_inpainting/image_ (687).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3561",
+      "path": "Eimages_inpainting/image_ (9).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3603",
+      "path": "Eimages_inpainting/image_ (1252).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "3692",
+      "path": "Eimages_inpainting/image_ (519).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3806",
+      "path": "Eimages_inpainting/image_ (693).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3832",
+      "path": "Eimages_inpainting/image_ (575).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3861",
+      "path": "Eimages_inpainting/image_ (272).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3868",
+      "path": "Eimages_inpainting/image_ (158).jpg",
+      "error": "Text box too small or outside image"
+    },
+    {
+      "id": "3953",
+      "path": "Eimages_inpainting/image_ (629).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3965",
+      "path": "Eimages_inpainting/image_ (649).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3967",
+      "path": "Eimages_inpainting/image_ (142).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3971",
+      "path": "Eimages_inpainting/image_ (386).jpg",
+      "error": "No text boxes"
+    },
+    {
+      "id": "3972",
+      "path": "Eimages_inpainting/image_ (679).jpg",
+      "error": "No text boxes"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+## Additional Requirements for the API and Mobile Demo
+Apply the original question-generation instructions above. These additional requirements take precedence wherever the original allows a different count or format.
+
+- The JSON input contains keywords and tags, including the chosen Scene or Theme. Use them to clarify missing context, situation, characters, or relationships. Do not ask the user to repeat information already supplied.
+- Retain the original maximum of 20 words for the question.
+- Return exactly 4 distinct answer options. Each option must have 1 to 3 words and at most 16 characters INCLUDING spaces and punctuation, so it fits on ONE line on a narrow mobile screen.
+- Use printable ASCII English text for options, with no line breaks, emoji, numbering, or explanations. Rewrite any longer option before responding; do not truncate words.
+- Keep the original JSON keys: "question" and "options". The server maps "options" to the frontend's "option" field.
+- Return only the JSON object, without Markdown or surrounding text. Example: {"question":"Who is this about?","options":["My boss","My coworkers","My friends","Just me"]}.

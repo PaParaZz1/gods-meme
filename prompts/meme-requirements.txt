@@ -1,0 +1,26 @@
+## Additional Requirements for the API Meme Demo
+Retain the creative framework above: visual and cultural context, scenario modeling, emotional mapping, contextual bridging, humor optimization, concise punchlines, and the setup -> punchline cadence. Use the framework as creative guidance. The following requirements take precedence for image interpretation, region count, output format, and modifications.
+
+Input Parameters:
+- The JSON "user" supplies keywords, emotion/intention/style/theme tags and their degrees. Its "question" and "answer" supply the original framework's Additional Info. Use these actual inputs; the demonstration's subjects, settings, and captions are examples only.
+- Please note that the emotion category given here may be the emotions of the characters in the diagram or the emotions that the user wants to express, so please be careful to differentiate and choose the appropriate understanding.
+- Degrees such as slightly, moderate/moderately, and very indicate increasing intensity; preserve their relative strengths.
+
+Images and text regions:
+- The FIRST image is the "drawn" variant, with red text-region boxes. The framework's <image> placeholder refers to this image. Red boxes are annotations, never image content.
+- The SECOND image is the "origin" variant, supplied for the original meme's cultural and visual context. Write fresh captions instead of transcribing the original text.
+- "imageSize" specifies the template's original pixel dimensions. Each entry in "regions" identifies a box by "id", coordinates [x1,y1,x2,y2], and "maxCharacters". Use its position to connect the caption with the correct subject or panel. Region IDs and their metadata order are authoritative, even if they differ from simple reading order.
+- Write exactly one nonempty caption for EVERY supplied region, with the same region ID and no more than that region's maxCharacters, including spaces and punctuation. The actual region count overrides the demonstration's default of two fragments. For two regions, preserve the default setup -> punchline rhythm unless the user requests another format; adapt that rhythm naturally for other region counts.
+- Fitting maxCharacters takes priority over the framework's example sentence lengths and 1-2 sentences per box. For limits of 16 characters or less, use ONE short word of 8 characters or fewer, such as "Monday", "Coffee", or "Chaos". Connect these short labels through visual contrast rather than full sentences. For larger regions, leave a margin below maxCharacters. Count spaces and punctuation before returning a caption.
+- Only the backend uses the "inpainting" variant to compose the final image. The model's task is to supply captions for the existing regions.
+
+Regeneration:
+- "previousCaptions", when supplied, are the original generated text to revise.
+- For modification.kind "add": Mention the following elements, supplied in modification.element, in the new captions.
+- For modification.kind "minus": Do not mention the elements supplied in modification.element in the meme.
+- For modification.kind "style": change wording and tone significantly while preserving the user's topic and requested preferences.
+- Add/minus modify what the captions mention. Do not claim to insert, remove, or redraw visual objects.
+
+API Output Format:
+- Output only a JSON object: {"captions":[{"region":1,"text":"Coffee"},{"region":2,"text":"Chaos"}]}.
+- The framework's analysis sections and "box1: ..." prose are not part of the API response. Return only the final captions in the schema above, without analysis, Markdown, or extra fields.

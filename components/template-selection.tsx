@@ -1,6 +1,9 @@
 "use client"
 
+import { createRequestId } from "@/lib/request-id"
+
 import { useState, useRef, useEffect, TouchEvent } from "react"
+import { upload } from "@vercel/blob/client"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { ChevronLeft, ChevronRight } from "lucide-react"
@@ -53,6 +56,7 @@ export default function TemplateEditor() {
   const [nextTemplateIndex, setNextTemplateIndex] = useState<number | null>(null)
   const [templates, setTemplates] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   
   // Error toast states
@@ -111,14 +115,8 @@ export default function TemplateEditor() {
         setTemplates(data.images || []);
       } catch (error) {
         console.error('Error fetching templates:', error);
-        // Fallback to default templates if API fails
-        setTemplates([
-          "/template1.jpg",
-          "/template2.jpg",
-          "/template3.jpg",
-          "/template4.jpg",
-          "/template5.jpg",
-        ]);
+        setTemplates([])
+        showError(error instanceof Error ? error.message : 'Failed to fetch templates. Please try again.')
       } finally {
         setIsLoading(false);
       }
@@ -258,45 +256,44 @@ export default function TemplateEditor() {
 
   // Handle upload button click
   const handleUploadClick = () => {
-    fileInputRef.current?.click();
+    if (!isUploading) fileInputRef.current?.click();
   };
 
   // Handle file upload
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-      showError('Please upload an image file.');
-      return;
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || isUploading) return
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      showError('Choose a JPEG, PNG, WebP, or GIF image.'); return
     }
-
-    // Validate file size (e.g., max 10MB)
-    const maxSize = 10 * 1024 * 1024; // 10MB
-    if (file.size > maxSize) {
-      showError('Image size should be less than 10MB.');
-      return;
-    }
-
-    // Create object URL for the uploaded image
-    const imageUrl = URL.createObjectURL(file);
-    
-    // Add the uploaded image to templates
-    setTemplates(prev => [...prev, imageUrl]);
-    
-    // Switch to the newly uploaded template
-    setCurrentTemplate(templates.length);
-    
-    // Reset file input
-    if (event.target) {
-      event.target.value = '';
-    }
-  };
+    if (file.size > 10 * 1024 * 1024) { showError('Image size should be less than 10 MB.'); return }
+    setIsUploading(true)
+    try {
+      const configResponse = await fetch('/api/uploads')
+      const config = await configResponse.json()
+      if (!configResponse.ok) throw new Error(config.error || 'Upload unavailable.')
+      let response: Response
+      if (config.direct) {
+        const owner = localStorage.getItem('user_uid')
+        const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' })[file.type]!
+        const blob = await upload(`uploads/${owner}/${createRequestId()}.${extension}`, file, { access: 'public', handleUploadUrl: '/api/uploads', contentType: file.type })
+        response = await fetch('/api/uploads/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: blob.url }) })
+      } else {
+        const form = new FormData(); form.append('file', file)
+        response = await fetch('/api/uploads', { method: 'POST', body: form })
+      }
+      const result = await response.json()
+      if (!response.ok || !result.success) throw new Error(result.error || 'Upload failed.')
+      setTemplates(previous => [...previous, result.image])
+      setCurrentTemplate(templates.length)
+    } catch (error) { showError(error instanceof Error ? error.message : 'Upload failed. Please try again.') }
+    finally { setIsUploading(false) }
+  }
 
   // Handle generate result - modified to jump to generating page immediately
   const handleGenerateResult = async () => {
-    if (templates.length === 0) return;
+    if (templates.length === 0 || isUploading) return;
     
     try {
       // Get UID from localStorage
@@ -313,7 +310,8 @@ export default function TemplateEditor() {
       // Store the generation parameters in localStorage
       localStorage.setItem('generation_params', JSON.stringify({
         user_id: uid,
-        template_image: currentTemplateImage
+        template_image: currentTemplateImage,
+        request_id: createRequestId(),
       }));
       
       // Navigate to generating page immediately
@@ -611,26 +609,27 @@ export default function TemplateEditor() {
           type="file"
           accept="image/*"
           onChange={handleFileUpload}
+          disabled={isUploading}
           className="hidden"
         />
         
         {/* Upload button */}
         <button
           onClick={handleUploadClick}
-          disabled={isLoading}
+          disabled={isLoading || isUploading}
           className={`flex-1 py-3 rounded-full text-center font-phudu text-lg border-2 ${
             isLoading
               ? "bg-gray-400 text-gray-200 cursor-not-allowed border-gray-400" 
               : "bg-white text-[#333333] border-[#333333] hover:bg-gray-100 transition-colors"
           }`}
         >
-          UPLOAD
+          {isUploading ? 'UPLOADING...' : 'UPLOAD'}
         </button>
         
         {/* Next button */}
         <button
           onClick={handleGenerateResult}
-          disabled={isLoading || templates.length === 0}
+          disabled={isLoading || isUploading || templates.length === 0}
           className={`flex-1 py-3 rounded-full text-center font-phudu text-lg ${
             isLoading || templates.length === 0
               ? "bg-gray-400 text-gray-200 cursor-not-allowed" 

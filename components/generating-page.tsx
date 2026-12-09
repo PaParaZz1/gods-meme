@@ -1,5 +1,7 @@
 "use client"
 
+import { createRequestId } from "@/lib/request-id"
+
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
@@ -22,97 +24,54 @@ export default function GeneratingPage() {
     "/template5.jpg",
   ]
   
-  // Call the API when component mounts
+  // Persist a request ID before the first await, so refreshes and Strict Mode reuse the same job.
   useEffect(() => {
-    const callGenerationAPI = async () => {
+    const controller = new AbortController()
+    const run = async () => {
       try {
-        // Check if this is a regeneration
-        const regenerationParams = localStorage.getItem('regeneration_params');
-        
-        if (regenerationParams) {
-          // This is a regeneration request
-          localStorage.removeItem('regeneration_params'); // Clean up
-          const params = JSON.parse(regenerationParams);
-          
-          console.log('Starting regeneration with params:', params);
-          
-          // Call regenerate API (which will handle polling internally)
-          const response = await fetch('/api/regenerate', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(params),
-          });
-          
-          const result = await response.json();
-          
-          if (response.ok && result.success) {
-            setGeneratedImage(result.generated_image);
-            setIsApiComplete(true);
-            
-            // Store the generated image for the next page
-            localStorage.setItem('generated_image', result.generated_image);
-          } else {
-            console.error('Regeneration failed:', result.error);
-            setError(result.error || 'Regeneration failed');
-          }
-        } else {
-          // This is initial generation
-          const params = localStorage.getItem('generation_params');
-          if (!params) {
-            setError('Generation parameters not found');
-            return;
-          }
-          
-          const parsedParams = JSON.parse(params);
-          const { user_id, template_image } = parsedParams;
-          
-          // Generate a user ID if not present
-          let uid = user_id;
-          if (!uid) {
-            uid = 'user_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now().toString(36);
-            localStorage.setItem('user_uid', uid);
-            
-            // Update the generation params with the new user ID
-            parsedParams.user_id = uid;
-            localStorage.setItem('generation_params', JSON.stringify(parsedParams));
-          }
-          
-          // Call get_result API
-          const response = await fetch('/api/get_result', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              user_id: uid,
-              template_image: template_image || ""
-            }),
-          });
-          
-          const result = await response.json();
-          
-          if (response.ok && result.success) {
-            setGeneratedImage(result.generated_image);
-            setIsApiComplete(true);
-            
-            // Store the generated image for the next page
-            localStorage.setItem('generated_image', result.generated_image);
-          } else {
-            console.error('Generation failed:', result.error);
-            setError(result.error || 'Generation failed');
-          }
+        const regeneration = localStorage.getItem('regeneration_params')
+        const key = regeneration ? 'regeneration_params' : 'generation_params'
+        const saved = regeneration || localStorage.getItem(key)
+        if (!saved) throw new Error('Generation parameters not found. Please choose a template.')
+        const params = JSON.parse(saved)
+        params.request_id ||= createRequestId()
+        localStorage.setItem(key, JSON.stringify(params))
+        const post = async (url: string, body: unknown) => {
+          const response = await fetch(url, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body), signal: controller.signal,
+          })
+          const result = await response.json()
+          if (!response.ok || !result.success) throw new Error(result.error || 'Generation failed. Please try again.')
+          return result
         }
+        let result = await post(regeneration ? '/api/regenerate' : '/api/get_result', params)
+        const jobId = result.job_id
+        const deadline = Date.now() + 280000
+        while (result.status !== 'succeeded') {
+          if (Date.now() > deadline) throw new Error('Generation timed out. Please try again.')
+          await new Promise<void>((resolve, reject) => {
+            const onAbort = () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')) }
+            const timer = setTimeout(() => { controller.signal.removeEventListener('abort', onAbort); resolve() }, 1500)
+            controller.signal.addEventListener('abort', onAbort, { once: true })
+            if (controller.signal.aborted) onAbort()
+          })
+          result = await post('/api/get_result', { user_id: params.user_id, job_id: jobId })
+        }
+        if (!result.generated_image) throw new Error('The generated image is missing.')
+        localStorage.setItem('generated_image', result.generated_image)
+        localStorage.setItem('generated_job_id', jobId)
+        if (regeneration) localStorage.removeItem('regeneration_params')
+        setGeneratedImage(result.generated_image)
+        setIsApiComplete(true)
       } catch (error) {
-        console.error('Error calling generation API:', error);
-        setError('An error occurred while generating the meme');
+        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Generation failed.')
       }
-    };
-    
-    callGenerationAPI();
-  }, []);
-  
+    }
+    run()
+    return () => controller.abort()
+  }, [])
+
   // Cycle through animation images
   useEffect(() => {
     if (showMeme) return; // Stop animation when meme is ready
@@ -141,7 +100,7 @@ export default function GeneratingPage() {
           newProgress = prev + Math.random() * 3 + 2;
         } else {
           // API not complete yet, slow progress near the end
-          newProgress = prev + Math.random() * 0.5 + 0.2;
+          newProgress = Math.min(95, prev + Math.random() * 0.5 + 0.2);
         }
         
         newProgress = Math.min(newProgress, 100);
