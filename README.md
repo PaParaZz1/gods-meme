@@ -18,6 +18,8 @@ The importer converts legacy `[y1,x1,y2,x2]` boxes to `[x1,y1,x2,y2]`. It verifi
 
 Template retrieval first ranks the catalog by keyword/category matches, then asks the model to choose five of the top 30 candidates. Text tasks and vision tasks use the same configurable model. Responses use JSON mode and server-side schema validation, including exact caption counts and valid region IDs.
 
+The picker keeps the first three recommended templates and attempts two original code-drawn candidates in parallel for slots four and five. Both attempts share a **10-second deadline**, including the model request, image rendering, and storage. Each unfinished or invalid candidate independently falls back to its original recommended template. A returned list is cached for the session; late results never change it. Drawing instructions are validated geometry, not executable model code. Each successful candidate has an `origin` preview, a `drawn` annotation, and a clean `inpainting` base with two reserved caption regions, so selection, generation, regeneration, and download use the same existing pipeline. Each attempted candidate consumes one additional logical model operation from the session budget, with no SDK or invalid-output retry for these optional requests.
+
 Question and caption generation reuse the self-hosted backend's original prompt files verbatim. The server appends separate requirements for the API response, image variants/regions, regeneration, and mobile choices (four distinct options, at most three words and 16 characters each). The original 20-word question limit is also validated. See [prompt sources and adaptations](prompts/README.md) to review or edit the original framework and the added requirements.
 
 Custom uploads use a new caption band below the image. Existing picture content, including any existing text, is preserved. This mode does not remove text or alter visual objects. “Add elements” / “Remove elements” changes what captions mention; “Change style” changes caption tone.
@@ -93,6 +95,10 @@ Browser uploads go directly to Blob with short-lived, server-authorized tokens, 
 
 All stored images use public Blob URLs. Use this demo with content suitable for public hosting. Session/job metadata expires after 24 hours; Blob images remain until removed through the Blob dashboard. Set a storage cleanup policy appropriate to the demo's lifetime.
 
+## Experimental search and code drawing
+
+The independent [B-plan experiment](docs/experiment-b.md) compares two memes composed over web images with two illustrations drawn entirely from model-generated geometry. Run `pnpm experiment:b` with the local DeepSeek key to create `.data/b-plan/report.html`, PNGs, SVGs, drawing JSON, and search provenance. This offline CLI makes real, billable model calls. The application now also offers two optional code-drawn candidates as described above; those requests draw directly from user intent and do not wait for web image searches. Completed offline outputs can be reused with `--reuse-search --reuse-scenes`.
+
 ## Sessions, jobs, and limits
 
 - The server creates an anonymous session in an HttpOnly, SameSite=Lax cookie. A browser-supplied UID alone cannot access another session. Local storage retains only UI state and request IDs.
@@ -109,6 +115,8 @@ pnpm typecheck
 pnpm test:deploy
 pnpm test:catalog
 pnpm test:render
+pnpm test:code-templates
+pnpm test:experiment-b
 pnpm test
 pnpm build
 ```

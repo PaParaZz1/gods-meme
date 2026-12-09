@@ -139,3 +139,72 @@ test('20 independent sessions can generate concurrently', async ({ playwright })
     expect(new Set(results.map(r => r.generated_image)).size).toBe(20)
   } finally { await Promise.all(contexts.map(c => c.dispose())) }
 })
+
+test('two code candidates share the existing variants, caption pipeline, modifications and session ownership', async ({ request, playwright }) => {
+  const keyword = 'mixed-code-candidates'
+  const { uid } = await setup(request, keyword)
+  const { images } = await post(request, 'get_base_images', { user_id: uid })
+  expect(images).toHaveLength(5)
+  expect(images.slice(0,3).every((url: string) => !url.includes('/code_'))).toBe(true)
+  expect(images.slice(3).every((url: string) => url.includes('/code_'))).toBe(true)
+  const codeCalls = async () => (await (await request.get('http://127.0.0.1:3099/stats')).json()).filter((c: { input: { task?: string; user?: { keywords: string[] } } }) => c.input.task === 'code-template' && c.input.user?.keywords.includes(keyword))
+  expect(await codeCalls()).toHaveLength(2)
+  expect((await post(request, 'get_base_images', { user_id: uid })).images).toEqual(images)
+  expect(await codeCalls()).toHaveLength(2)
+  const variants: Buffer[] = []
+  for (const variant of ['origin','drawn','inpainting']) {
+    const response = await request.get(images[3].replace('/origin', `/${variant}`))
+    expect(response.ok()).toBeTruthy()
+    const buffer = await response.body(), meta = await sharp(buffer).metadata()
+    expect([meta.width,meta.height]).toEqual([900,700])
+    variants.push(buffer)
+  }
+  expect(variants[0].equals(variants[2])).toBe(false)
+  expect(variants[1].equals(variants[2])).toBe(false)
+  const other = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:3100' })
+  try {
+    const otherUid = (await post(other,'register',{})).uid
+    expect((await other.get(images[3])).status()).toBe(404)
+    expect((await other.post('/api/get_result', { data: { user_id: otherUid, template_image: images[3], request_id: randomUUID() } })).status()).toBe(404)
+  } finally { await other.dispose() }
+  const job = await post(request,'get_result',{ user_id: uid, template_image: images[3], request_id: randomUUID() })
+  const result = await wait(request, uid, job.job_id)
+  const final = await (await request.get(result.generated_image)).body()
+  // The existing caption compositor must preserve the generated illustration exactly.
+  const center = { left: 0, top: 140, width: 900, height: 420 }
+  expect(await sharp(final).extract(center).removeAlpha().raw().toBuffer()).toEqual(await sharp(variants[2]).extract(center).removeAlpha().raw().toBuffer())
+  for (const kind of ['style','add','minus']) {
+    const modified = await post(request,'regenerate',{ user_id: uid, request_id: randomUUID(), source_job_id: job.job_id, detail_modify: kind, element: 'coffee' })
+    const finished = await wait(request, uid, modified.job_id)
+    expect((await request.get(finished.generated_image)).ok()).toBeTruthy()
+  }
+})
+
+test('code candidates have one shared 10-second deadline and fall back individually', async ({ request }) => {
+  for (const [keyword, expectedCount] of [['trigger-code-one-slow', 1], ['trigger-code-both-slow', 0]] as const) {
+    const { uid } = await post(request,'register',{})
+    await post(request,'process_keywords',{ user_id: uid, keywords: [keyword] })
+    const start = Date.now()
+    const { images } = await post(request,'get_base_images',{ user_id: uid })
+    const elapsed = Date.now() - start
+    // HTTP time includes the original recommendation, development-server and persistence overhead.
+    expect(elapsed).toBeLessThan(14000)
+    expect(elapsed).toBeGreaterThan(9000)
+    expect(images).toHaveLength(5)
+    expect(images.filter((url: string) => url.includes('/code_'))).toHaveLength(expectedCount)
+    expect(images[4]).not.toContain('/code_')
+    const calls = await (await request.get('http://127.0.0.1:3099/stats')).json()
+    const cancelled = calls.filter((c: { cancelled?: boolean; input: { task?: string; user?: { keywords: string[] } } }) => c.cancelled && c.input.task === 'code-template' && c.input.user?.keywords.includes(keyword))
+    expect(cancelled).toHaveLength(2 - expectedCount)
+    for (const call of cancelled) expect(call.closedAt - call.receivedAt).toBeLessThan(10500)
+    expect((await post(request,'get_base_images',{ user_id: uid })).images).toEqual(images)
+  }
+})
+
+test('invalid code drawing instructions preserve all five original template candidates', async ({ request }) => {
+  const { uid } = await post(request,'register',{})
+  await post(request,'process_keywords',{ user_id: uid, keywords: ['trigger-code-invalid'] })
+  const { images } = await post(request,'get_base_images',{ user_id: uid })
+  expect(images).toHaveLength(5)
+  expect(images.every((url: string) => !url.includes('/code_'))).toBe(true)
+})

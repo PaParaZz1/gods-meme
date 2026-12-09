@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react"
 import { registerSession } from "@/lib/client-session"
+import { clearPreparedTemplates, prepareTemplates } from "@/lib/client-templates"
 import { ChevronsDown, ChevronsUp } from "lucide-react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
@@ -132,6 +133,7 @@ export default function MemeGenerator() {
   const [qaOptions, setQaOptions] = useState<string[]>([])
   const [qaQuestion, setQaQuestion] = useState<string>("")
   const [isQALoading, setIsQALoading] = useState(false)
+  const qaSubmissionRef = useRef(false)
   
   const handleErrorButtonTouchStart = () => {
     setIsErrorButtonTouchActive(true);
@@ -505,6 +507,7 @@ export default function MemeGenerator() {
     });
 
     setIsBlending(true)
+    clearPreparedTemplates()
     // Add logic to play blend animation
     setShowBlendAnimation(true)
     setShowAddAnimation(false)
@@ -775,10 +778,11 @@ export default function MemeGenerator() {
           setShowThemeSelection(false)
           setShowQAPage(true)
         } else {
-          // Skip QA page and go directly to template selection
-          // Reset water level before navigating
+          // Even without a question, prepare candidates before opening the picker.
+          const uid = localStorage.getItem('user_uid')
+          if (!uid) throw new Error('User not registered. Please return to the landing page.')
+          await prepareTemplates(uid)
           setGodWaterLevel(0)
-          setIsThemeLoading(false)
           router.push("/template-selection")
         }
       } else {
@@ -795,71 +799,55 @@ export default function MemeGenerator() {
 
   // Handle QA option selection
   const handleQAOptionClick = (option: string) => {
+    if (qaSubmissionRef.current) return
     setSelectedQAOption(option)
   }
 
   // Handle QA page next button
   const handleQANext = async () => {
-    if (!selectedQAOption) {
+    if (!selectedQAOption || qaSubmissionRef.current) {
       return
     }
 
-    // Set loading state
+    qaSubmissionRef.current = true
     setIsQALoading(true)
 
-    // Save the selected option to localStorage
-    const memeData = localStorage.getItem('meme_data')
-    if (memeData) {
-      const data = JSON.parse(memeData)
-      data.target = selectedQAOption
-      localStorage.setItem('meme_data', JSON.stringify(data))
-    }
-
-      try {
-        // Send the selected answer to backend
-        const response = await fetch('/api/post_answer', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            user_id: localStorage.getItem('user_uid'),
-            answer_data: {
-              question: qaQuestion,
-              answer: selectedQAOption,
-            }
-          }),
-        })
-
-      if (!response.ok) {
-        const errorData = await response.json()
-        console.error('Failed to post answer:', errorData.error_msg)
-        // Show error but still allow navigation (optional: you can choose to block navigation)
-        showError(errorData.error_msg || 'Failed to submit answer. Please try again.')
-        setIsQALoading(false)
-        return
+    try {
+      const uid = localStorage.getItem('user_uid')
+      if (!uid) throw new Error('User not registered. Please return to the landing page.')
+      const memeData = localStorage.getItem('meme_data')
+      if (memeData) {
+        const data = JSON.parse(memeData)
+        data.target = selectedQAOption
+        localStorage.setItem('meme_data', JSON.stringify(data))
       }
 
+      const response = await fetch('/api/post_answer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: uid,
+          answer_data: { question: qaQuestion, answer: selectedQAOption },
+        }),
+      })
+
       const result = await response.json()
-      console.log('Answer posted successfully:', result)
-      
-      // Add a minimum loading time to show the animation
-      await new Promise(resolve => setTimeout(resolve, 1500))
+      if (!response.ok || result.success === false || (result.code !== undefined && result.code !== 0)) {
+        throw new Error(result.error_msg || result.error || 'Failed to submit answer. Please try again.')
+      }
+
+      // Keep the loading state on the question page through code drawing and
+      // its 10-second fallback; the picker consumes this exact prepared list.
+      await prepareTemplates(uid)
+      setGodWaterLevel(0)
+      saveWaterLevel()
+      router.push("/template-selection")
     } catch (error) {
-      console.error('Error posting answer:', error)
-      // Show error but still allow navigation (optional: you can choose to block navigation)
-      showError('Network error. Please check your connection.')
+      console.error('Error preparing templates:', error)
+      showError(error instanceof Error ? error.message : 'Network error. Please check your connection and try again.')
+      qaSubmissionRef.current = false
       setIsQALoading(false)
-      return
     }
-
-    // Reset god's bowl water level after QA page
-    setGodWaterLevel(0)
-    saveWaterLevel()
-
-    // Navigate to template selection
-    setIsQALoading(false)
-    router.push("/template-selection")
   }
 
   // New state for gallery
@@ -1452,6 +1440,7 @@ export default function MemeGenerator() {
                   <button
                     key={option}
                     onClick={() => handleQAOptionClick(option)}
+                    disabled={isQALoading}
                     title={option}
                     className={`max-w-full whitespace-nowrap overflow-hidden text-ellipsis px-4 py-2 rounded-full font-lexend text-xs transition-all duration-200 ${
                       selectedQAOption === option
@@ -1487,6 +1476,11 @@ export default function MemeGenerator() {
             onTouchEnd={handleQAButtonTouchEnd}
             variant="enhanced"
           />
+          {isQALoading && (
+            <p role="status" className="mt-3 text-center text-sm font-lexend text-[#666666]">
+              Preparing your five meme options…
+            </p>
+          )}
         </div>
 
         {/* Scroll hint */}
@@ -1508,6 +1502,16 @@ export default function MemeGenerator() {
           onTouchEnd={handleGalleryTouchEnd}
           onToggleGallery={toggleGallery}
         />
+        <AnimatePresence>
+          {showErrorToast && (
+            <ErrorToast
+              message={errorMessage}
+              isVisible={showErrorToast}
+              onClose={handleCloseErrorToast}
+              autoHideDuration={5000}
+            />
+          )}
+        </AnimatePresence>
       </div>
     )
   }

@@ -1,0 +1,17 @@
+CODE-GENERATED TEMPLATE CONTRACT (overrides the legacy prose output and fixed fragment assumptions)
+
+Design a new meme illustration from the user's English keywords, selected themes, preferences and clarifying answer. Apply the legacy visual storytelling, cultural fit and setup/punchline guidance. Produce an original illustration, not a copy of a famous character or an explanation of your process.
+
+Return only this JSON:
+{"scene":{"title":"short descriptive English title","explanation":"one sentence describing the visual joke","background":"#f7f3e8","elements":[{"tag":"circle","attrs":{"cx":300,"cy":350,"r":45,"fill":"#ffffff","stroke":"#222222","stroke-width":5}}]},"previewCaptions":["short setup","short punchline"]}
+
+The viewport is exactly 900x700. All illustration content belongs inside x=30..870 and y=150..550. Top y=0..140 and bottom y=560..700 are reserved for captions, added by the renderer. Do not draw anything in these bands. Supply exactly two distinct concise preview captions, at most 56 characters each. They should fit the user's topic, with setup followed by punchline. Do not put these captions in scene.elements; they will later be replaced by the normal caption-generation flow. Small diegetic labels such as a clock's time are allowed inside the illustration, but avoid unnecessary text.
+
+Use approximately 25-55 elements, expressive faces or clear visual symbols, strong silhouettes, and a limited contrasting palette. Make it legible at phone size. For a two-panel comic, put panels side by side inside the central illustration band. Use fill="none" for open stroked paths. Keep enough whitespace around shapes.
+
+Allowed element tags ONLY: rect, circle, ellipse, line, path, text.
+Allowed attributes ONLY: x,y,width,height,cx,cy,r,rx,ry,x1,y1,x2,y2,d,fill,stroke,stroke-width,stroke-linecap,stroke-linejoin,font-size,font-weight,text-anchor,opacity.
+Coordinates and sizes are JSON numbers. Colors are #hex, none, white, black or transparent; scene.background must be an opaque #hex color. font-weight must be a STRING: "400", "600", "700" or "900". text-anchor: start, middle or end. stroke-linecap: round, butt or square. stroke-linejoin: round, miter or bevel.
+Required attributes: rect=x,y,width,height; circle=cx,cy,r; ellipse=cx,cy,rx,ry; line=x1,y1,x2,y2; path=d; text=x,y,font-size plus a nonempty text field. Supply all required values, even zero. Text uses ASCII English on one line, no line breaks; split multiple lines into separate elements. font-size is at least 22, preferably 26-36. Font is DejaVu Sans.
+For every text element, "text" is a SIBLING of "attrs", never inside "attrs". Correct example: {"tag":"text","attrs":{"x":200,"y":250,"font-size":26,"fill":"#222222","text-anchor":"middle"},"text":"10:00 PM"}. All coordinate and size values are numbers without quotes. Only font-weight is a quoted numeric string.
+No raw SVG, URLs, external images, scripts, JavaScript, Python, HTML, CSS, groups, transforms, gradients or filters. Return flat drawing instructions in painting order, not executable code.

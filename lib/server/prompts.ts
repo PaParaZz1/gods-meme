@@ -5,6 +5,7 @@ import path from 'node:path'
 const sources = {
   question: ['legacy/generate_qa.txt', 'question-requirements.txt'],
   meme: ['legacy/generate_meme.txt', 'meme-requirements.txt'],
+  codeTemplate: ['legacy/generate_meme.txt', 'code-template-requirements.txt'],
 } as const
 
 const cache = new Map<keyof typeof sources, Promise<string>>()

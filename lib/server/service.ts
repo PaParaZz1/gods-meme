@@ -9,6 +9,7 @@ import { jsonCompletion } from './ai'
 import { promptFor } from './prompts'
 import { imageForModel, render } from './render'
 import { saveImage } from './media'
+import { codeCandidates } from './code-templates'
 import { AppError, type Job, type Profile, type Template, type Variant } from './types'
 
 export const sessionCookie = 'meme_session'
@@ -32,9 +33,10 @@ export async function modelBudget(id: string) {
   await store.consume(`model-budget:${id}:${new Date().toISOString().slice(0, 10)}`, Number(process.env.DAILY_MODEL_CALL_LIMIT || 100), 86400)
 }
 export async function ownedTemplate(id: string, owner: string): Promise<Template> {
-  if (!id.startsWith('upload_')) return template(id)
-  const value = await store.get<Template>(`upload:${owner}:${id}`)
-  if (!value) throw new AppError('Uploaded image not found. Please upload it again.', 404)
+  const kind = id.startsWith('code_') ? 'code' : id.startsWith('upload_') ? 'upload' : undefined
+  if (!kind) return template(id)
+  const value = await store.get<Template>(`${kind}:${owner}:${id}`)
+  if (!value) throw new AppError(kind === 'code' ? 'Generated template has expired. Please choose templates again.' : 'Uploaded image not found. Please upload it again.', 404)
   return value
 }
 export async function templateFromSelection(selection: string, owner: string) {
@@ -44,7 +46,7 @@ export async function templateFromSelection(selection: string, owner: string) {
 }
 export async function imageAsset(item: Template, variant: Variant) {
   // Jobs can outlive a catalog update. Resolve built-in templates against the active subset.
-  if (!item.id.startsWith('upload_')) item = await template(item.id)
+  if (!item.id.startsWith('upload_') && !item.id.startsWith('code_')) item = await template(item.id)
   const source = item.assets[variant]
   if (source.startsWith('/api/files/')) {
     const { readFile } = await import('node:fs/promises')
@@ -59,18 +61,26 @@ export async function recommendTemplates(id: string, profile: Profile) {
   return store.exclusive(`recommendations:${id}`, async () => {
     const current = await store.get<Profile>(`profile:${id}`) ?? profile
     const allowedIds = new Set((await catalog()).templates.map(item => item.id))
-    if (current.templateIds?.length === 5 && current.templateIds.every(id => allowedIds.has(id))) {
-      return Promise.all(current.templateIds.map(async id => assetUrl(await template(id), 'origin')))
+    if (current.templateIds?.length === 5) {
+      const cached = await Promise.all(current.templateIds.map(templateId => allowedIds.has(templateId) ? template(templateId) : templateId.startsWith('code_') ? store.get<Template>(`code:${id}:${templateId}`) : null))
+      if (cached.every((item): item is Template => item !== null)) return cached.map(item => assetUrl(item, 'origin'))
     }
     const shortlist = await candidates(current)
     await modelBudget(id)
-    const result = await jsonCompletion(
-      'Select the 5 meme templates best suited to the user intent, emotion, style, and topic. Return {"ids":["id1","id2","id3","id4","id5"]}. Choose distinct IDs only from candidates.',
-      { user: current, candidates: shortlist.map(item => ({ id: item.id, labels: item.labels, originalTexts: item.originalTexts })) },
-      z.object({ ids: z.array(z.string()).length(5) }).refine(value => new Set(value.ids).size === 5 && value.ids.every(id => shortlist.some(item => item.id === id))),
-    )
-    await updateProfile(id, { templateIds: result.ids })
-    return result.ids.map(id => assetUrl(shortlist.find(item => item.id === id)!, 'origin'))
+    const controller = new AbortController()
+    const optional = codeCandidates(id, current, () => modelBudget(id), controller.signal)
+    try {
+      const result = await jsonCompletion(
+        'Select the 5 meme templates best suited to the user intent, emotion, style, and topic. Return {"ids":["id1","id2","id3","id4","id5"]}. Choose distinct IDs only from candidates.',
+        { user: current, candidates: shortlist.map(item => ({ id: item.id, labels: item.labels, originalTexts: item.originalTexts })) },
+        z.object({ ids: z.array(z.string()).length(5) }).refine(value => new Set(value.ids).size === 5 && value.ids.every(id => shortlist.some(item => item.id === id))),
+      )
+      const generated = await optional
+      const selected = result.ids.map(id => shortlist.find(item => item.id === id)!)
+      generated.forEach((item, index) => { if (item) selected[3 + index] = item })
+      await updateProfile(id, { templateIds: selected.map(item => item.id) })
+      return selected.map(item => assetUrl(item, 'origin'))
+    } finally { controller.abort() }
   }, 270)
 }
 export async function createJob(owner: string, input: Profile, item: Template, requestId: string, previous?: Job, modification?: Job['modification']) {

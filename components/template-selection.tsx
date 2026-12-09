@@ -1,6 +1,7 @@
 "use client"
 
 import { createRequestId } from "@/lib/request-id"
+import { getPreparedTemplates, prepareTemplates } from "@/lib/client-templates"
 
 import { useState, useRef, useEffect, TouchEvent } from "react"
 import { upload } from "@vercel/blob/client"
@@ -84,7 +85,8 @@ export default function TemplateEditor() {
   // Add debounce reference to prevent rapid multiple triggers
   const isProcessingSwipeRef = useRef(false);
 
-  // Fetch template images from API
+  // Normal navigation arrives with candidates already prepared on the question
+  // page. Only direct visits/reloads need to read them back from the server.
   useEffect(() => {
     const fetchTemplates = async () => {
       setIsLoading(true);
@@ -96,23 +98,7 @@ export default function TemplateEditor() {
           throw new Error('User not registered. Please return to the landing page.');
         }
         
-        const response = await fetch(`/api/get_base_images`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ user_id: uid }),
-        });
-        if (!response.ok) {
-          throw new Error('Failed to fetch templates');
-        }
-        const data = await response.json();
-        
-        if (!data.success) {
-          throw new Error(data.error || 'Failed to fetch templates');
-        }
-        
-        setTemplates(data.images || []);
+        setTemplates(getPreparedTemplates(uid) ?? await prepareTemplates(uid));
       } catch (error) {
         console.error('Error fetching templates:', error);
         setTemplates([])

@@ -6,6 +6,7 @@ The two files in `legacy/` are verbatim copies from the self-hosted backend at `
 | --- | --- | --- |
 | `generate_qa.txt` | Clarifying question and answer choices | `question-requirements.txt`: exactly four options, mobile length limits, JSON contract |
 | `generate_meme.txt` | Caption generation and regeneration | `meme-requirements.txt`: two image variants, coordinate/character limits, actual region count, caption-only JSON, modification semantics |
+| `generate_meme.txt` | Optional code-drawn template candidates | `code-template-requirements.txt`: original visual storytelling, constrained geometry JSON, two preview captions, central illustration and reserved caption bands |
 
 `lib/server/prompts.ts` loads the legacy file followed by the requirements file. `lib/server/ai.ts` appends the shared English/JSON rules. User keywords, tags, question/answer, and generation metadata remain in the user message as JSON, with the two images attached for caption generation.
 

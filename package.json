@@ -15,7 +15,10 @@
     "test:deploy": "node --test tests/deployment.test.mjs",
     "test:catalog": "node --conditions=react-server --import tsx --test tests/catalog.test.ts",
     "test": "playwright test",
-    "test:render": "node --conditions=react-server --import tsx --test tests/render.test.ts"
+    "test:render": "node --conditions=react-server --import tsx --test tests/render.test.ts",
+    "experiment:b": "node --env-file-if-exists=.env.local scripts/experiment-b.mjs",
+    "test:experiment-b": "node --test tests/experiment-b.test.mjs",
+    "test:code-templates": "node --conditions=react-server --import tsx --test tests/deadline.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
